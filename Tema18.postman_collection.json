@@ -1,0 +1,268 @@
+{
+  "info": {
+    "_postman_id": "2bd3ab6d-e973-45e3-8852-b10940d4e36e",
+    "name": "Tema 18 - NumeleTau",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Register - dynamic user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Generate unique email based on timestamp and save it in environment",
+              "const timestamp = Date.now();",
+              "const email = `auto_user_${timestamp}@example.com`;",
+              "",
+              "pm.environment.set(\"userEmail\", email);",
+              "",
+              "// Optionally ensure we have a password in env (only if empty)",
+              "if (!pm.environment.get(\"userPassword\")) {",
+              "    pm.environment.set(\"userPassword\", \"Testsite12!\");",
+              "}",
+              "",
+              "console.log(\"Generated email for registration:\", email);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Basic check that status is 200 or 201",
+              "pm.test(\"Register - status is 2xx\", function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+              "});",
+              "",
+              "let jsonData = {};",
+              "try {",
+              "    jsonData = pm.response.json();",
+              "} catch (e) {",
+              "    console.warn(\"Register - response is not JSON, adjust tests if needed.\");",
+              "}",
+              "",
+              "// If the API returns an api_key, store it",
+              "if (jsonData.api_key) {",
+              "    pm.environment.set(\"apiKey\", jsonData.api_key);",
+              "    console.log(\"Saved apiKey to environment.\");",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"first_name\": \"AutoFirst\",\n  \"last_name\": \"AutoLast\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/user/register.php",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "user",
+            "register.php"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Login - using generated email",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Verify status code 200",
+              "pm.test(\"Login - status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "let jsonData = {};",
+              "try {",
+              "    jsonData = pm.response.json();",
+              "} catch (e) {",
+              "    console.error(\"Login - response is not JSON, adjust field names accordingly.\");",
+              "}",
+              "",
+              "// Try to extract token (JWT) from common fields",
+              "let token = jsonData.token || jsonData.jwt || jsonData.access_token;",
+              "if (token) {",
+              "    pm.environment.set(\"token\", token);",
+              "    console.log(\"Saved token to environment.\");",
+              "} else {",
+              "    console.warn(\"Login - token not found in response. Check API docs and update extraction logic.\");",
+              "}",
+              "",
+              "// Try to extract user id",
+              "let userId = null;",
+              "if (jsonData.user && (jsonData.user.id || jsonData.user.user_id)) {",
+              "    userId = jsonData.user.id || jsonData.user.user_id;",
+              "} else if (jsonData.id || jsonData.user_id) {",
+              "    userId = jsonData.id || jsonData.user_id;",
+              "}",
+              "",
+              "if (userId) {",
+              "    pm.environment.set(\"userId\", String(userId));",
+              "    console.log(\"Saved userId to environment:\", userId);",
+              "} else {",
+              "    console.warn(\"Login - user id not found in response. Check API docs and update extraction logic.\");",
+              "}",
+              "",
+              "// If api_key is returned here instead of register, also capture it",
+              "if (jsonData.api_key) {",
+              "    pm.environment.set(\"apiKey\", jsonData.api_key);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/user/login.php",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "user",
+            "login.php"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Get profile",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Verify status 200",
+              "pm.test(\"Get profile - status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "let jsonData = {};",
+              "try {",
+              "    jsonData = pm.response.json();",
+              "} catch (e) {",
+              "    console.error(\"Get profile - response is not JSON, adjust test accordingly.\");",
+              "}",
+              "",
+              "const expectedEmail = pm.environment.get(\"userEmail\");",
+              "let responseEmail = null;",
+              "",
+              "if (jsonData.email) {",
+              "    responseEmail = jsonData.email;",
+              "} else if (jsonData.user && jsonData.user.email) {",
+              "    responseEmail = jsonData.user.email;",
+              "}",
+              "",
+              "// Only assert if we could find an email field",
+              "if (responseEmail !== null) {",
+              "    pm.test(\"Profile email matches generated email\", function () {",
+              "        pm.expect(responseEmail).to.eql(expectedEmail);",
+              "    });",
+              "} else {",
+              "    console.warn(\"Get profile - email field not found, update assertion to match real API structure.\");",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/user/get_profile.php",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "user",
+            "get_profile.php"
+          ],
+          "query": [
+            {
+              "key": "api_key",
+              "value": "{{apiKey}}",
+              "disabled": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Delete profile",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Verify status 200",
+              "pm.test(\"Delete profile - status is 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/user/delete_profile.php",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "user",
+            "delete_profile.php"
+          ]
+        }
+      }
+    }
+  ]
+}
